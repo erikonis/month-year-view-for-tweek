@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Month &amp; Year View for Tweek</title>
+  <link rel="icon" href="../icons/48.png">
+  <link rel="stylesheet" href="view.css">
+  <script type="module" src="view.js"></script>
+</head>
+<body>
+  <div id="app" class="app" hidden>
+    <header>
+      <h1><button id="title" data-action="today"></button></h1>
+      <p id="status" role="status"></p>
+      <div id="steps" class="tools" hidden>
+        <button class="round prev" data-action="prev" aria-label="Previous"></button>
+        <button class="round next" data-action="next" aria-label="Next"></button>
+      </div>
+    </header>
+    <div id="progress" class="progress" hidden><i></i></div>
+    <div id="view"></div>
+    <nav class="tabs" aria-label="View">
+      <button data-action="week">Week</button>
+      <button data-action="month">Month</button>
+      <button data-action="year">Year</button>
+      <button class="gear" data-action="settings" aria-label="Month and year view settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+    </nav>
+  </div>
+
+  <div id="peek" class="peek" hidden></div>
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <dialog id="editor" aria-label="Task">
+    <form method="dialog">
+      <input name="date" type="date" required aria-label="Date">
+      <div class="title-line">
+        <textarea name="text" rows="1" autofocus required maxlength="1000" aria-label="Task"></textarea>
+        <input name="done" type="checkbox" class="check" aria-label="Done">
+      </div>
+      <p id="editor-hint" class="fine"></p>
+      <div class="actions">
+        <button type="button" class="danger" id="delete">Delete</button>
+        <span></span>
+        <button type="button" class="quiet" data-dismiss>Cancel</button>
+        <button class="solid" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Settings</h2>
+      <div class="actions">
+        <button type="button" class="danger" id="erase">Delete saved data</button>
+        <span></span>
+        <button type="button" id="refresh" data-action="refresh">Refresh</button>
+        <button class="solid" id="settings-done">Done</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

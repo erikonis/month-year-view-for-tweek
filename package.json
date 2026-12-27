@@ -1,0 +1,11 @@
+{
+  "name": "month-year-view-for-tweek",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pack": "node scripts/pack.mjs",
+    "test": "node --test tests/*.test.js",
+    "e2e": "node tests/e2e.mjs"
+  }
+}
