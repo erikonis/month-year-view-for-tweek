@@ -6,6 +6,7 @@
   <title>Month &amp; Year View for Tweek</title>
   <link rel="icon" href="../icons/48.png">
   <link rel="stylesheet" href="view.css">
+  <script src="shared.js"></script>
   <script type="module" src="view.js"></script>
 </head>
 <body>
@@ -31,13 +32,28 @@
   <div id="peek" class="peek" hidden></div>
   <div id="toast" class="toast" role="alert" hidden></div>
 
+  <div id="menu" class="menu" role="menu" aria-label="Task" popover="manual"></div>
+
   <dialog id="editor" aria-label="Task">
     <form method="dialog">
-      <input name="date" type="date" required aria-label="Date">
+      <div class="when">
+        <input name="date" type="date" required aria-label="Date">
+        <input name="time" type="time" aria-label="Time">
+        <button type="button" id="no-time" class="quiet">Remove time</button>
+      </div>
       <div class="title-line">
         <textarea name="text" rows="1" autofocus required maxlength="1000" aria-label="Task"></textarea>
         <input name="done" type="checkbox" class="check" aria-label="Done">
       </div>
+      <div id="note" class="rich" role="textbox" aria-multiline="true" aria-label="Note" tabindex="0"></div>
+      <div id="format" class="format" role="toolbar" aria-label="Note formatting">
+        <button type="button" data-command="bold" aria-label="Bold"><b>B</b></button>
+        <button type="button" data-command="italic" aria-label="Italic"><i>I</i></button>
+        <button type="button" data-command="strikeThrough" aria-label="Strikethrough"><s>S</s></button>
+        <button type="button" data-command="insertUnorderedList" aria-label="Bulleted list">•</button>
+        <button type="button" data-command="insertOrderedList" aria-label="Numbered list">1.</button>
+      </div>
+      <div id="colors" class="colors" role="group" aria-label="Colour"></div>
       <p id="editor-hint" class="fine"></p>
       <div class="actions">
         <button type="button" class="danger" id="delete">Delete</button>

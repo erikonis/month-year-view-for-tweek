@@ -5,6 +5,11 @@ import * as t from '../src/lib/tasks.js';
 import { createStore } from '../src/lib/store.js';
 import { DEFAULT_LOOK, cleanLook, readableOn } from '../src/lib/look.js';
 import { createPage } from '../src/lib/page.js';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+// shared.js is a classic script, because content scripts cannot be modules.
+const shared = vm.runInThisContext(`${readFileSync(new URL('../src/shared.js', import.meta.url))}; ({ clock, noteOf, noteText })`);
 
 function memory() {
   const data = {};
@@ -181,4 +186,60 @@ test('look: keeps valid Tweek settings, falls back on anything else', () => {
   assert.deepEqual(cleanLook({ paper: 'url(x)', text: '#fff', accent: 'red;', weekStart: 9 }), DEFAULT_LOOK);
   assert.deepEqual(cleanLook(null), DEFAULT_LOOK);
   assert.deepEqual([readableOn('#fdef5d'), readableOn('#5167f4'), readableOn('#fff')], ['#000', '#fff', '#000']);
+});
+
+test('clock: Tweek times to 24 hours', () => {
+  assert.deepEqual(['12:00 AM', '12:30 PM', '9:05 PM', '9:05', '23:59', '', null, 'noon', '25:00'].map(shared.clock),
+    ['00:00', '12:30', '21:05', '09:05', '23:59', '', '', '', '']);
+});
+
+test('note: keeps formatting, drops the rest, and says when something would be lost', () => {
+  const text = (data) => ({ nodeType: 3, data });
+  const node = (localName, attributes, ...childNodes) => ({
+    nodeType: 1, localName, childNodes,
+    attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })),
+    getAttribute: (name) => attributes[name] ?? null,
+  });
+  const read = (...children) => shared.noteOf(node('div', {}, ...children));
+  const rich = read(
+    node('div', {}, text('a '), node('b', {}, text('bold')), node('a', { href: 'https://x.org', target: '_blank', rel: 'noopener' }, text('x'))),
+    node('ul', {}, node('li', {}, node('p', {}, text('one'), node('br', { class: 'ProseMirror-trailingBreak' })))));
+  assert.deepEqual(rich, { exact: true, tree: [
+    ['p', ['a ', ['strong', ['bold']], ['a', ['x'], 'https://x.org']]],
+    ['ul', [['li', [['p', ['one']]]]]]] });
+  assert.equal(shared.noteText(rich.tree), 'a boldxone');
+  assert.deepEqual(read(node('p', {}, node('a', { href: 'javascript:alert(1)' }, text('x')))), { exact: false, tree: [['p', ['x']]] });
+  assert.deepEqual(read(node('p', {}, node('img', { src: 'x', onerror: 'y' }), text('t'))), { exact: false, tree: [['p', ['t']]] });
+  // An empty line in a page needs a break to be visible.
+  assert.deepEqual(read(node('p', {}, node('br', {})), node('p', {}, text('a'), node('br', {}))).tree, [['p', []], ['p', ['a', ['br', []]]]]);
+  // Browsers put a new list inside the paragraph it was made from.
+  assert.deepEqual(read(node('p', {}, text('a'), node('ul', {}, node('li', {}, text('b'))), text('c'))).tree,
+    [['p', ['a']], ['ul', [['li', ['b']]]], ['p', ['c']]]);
+  assert.equal(read(node('ul', { 'data-type': 'taskList' }, node('li', {}, text('t')))).exact, false);
+});
+
+test('page: colour, time and note come back as Tweek shows them', async () => {
+  const log = [];
+  const ask = async (type, { action, ...details }) => {
+    log.push([action, details]);
+    return { color: '#cd2c54', time: { time: '9:15 PM', order: ['b', 'a'] }, note: true, someday: undefined,
+      below: { row: { id: 'n', date: '2026-12-01', text: 'New' }, order: ['a', 'n', 'b'] },
+      copy: { id: 'k', date: '2026-12-02', text: 'a', time: '9:15 PM' } }[action];
+  };
+  const store = createStore({ page: { ...createPage({ ask, calendar: 'c' }), tasks: async () => [task('a', '2026-12-01'), task('b', '2026-12-01')] }, storage: memory() });
+  await store.sync('c', ['2026-12'], 0);
+  const all = async () => (await store.load('c', ['2026-12'])).tasks;
+  const note = { before: [], after: [['p', ['hi']]] };
+  await store.update((await all())[0], { highlight: '#CD2C54', time: '21:15', note });
+  let [b, a] = await all();
+  assert.deepEqual([b.id, a.id, a.time, a.highlight, a.note], ['b', 'a', '9:15 PM', '#cd2c54', true]);
+  assert.deepEqual(log.map(([action]) => action), ['color', 'time', 'note']);
+  assert.deepEqual(log[2][1].after, note.after);
+  await store.addBelow(a, 'New');
+  assert.deepEqual((await all()).map((x) => x.id), ['a', 'n', 'b']);
+  await store.copy(a, '2026-12-02');
+  assert.deepEqual((await all()).filter((x) => x.date === '2026-12-02').map((x) => [x.id, x.time, x.pending]), [['k', '9:15 PM', undefined]]);
+  await store.someday(a);
+  assert.deepEqual((await all()).map((x) => x.id), ['n', 'b', 'k']);
+  await assert.rejects(store.update({ ...b, repeats: true }, { time: '10:00' }), /repeat/i);
 });

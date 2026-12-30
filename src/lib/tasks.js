@@ -1,7 +1,7 @@
 // Tweek may apply these changes to the whole series, so repeating tasks stay put.
 export const canMove = (task) => !task.pending && !task.repeats;
 
-const FIELDS = ['id', 'calendarId', 'text', 'done', 'date', 'repeats', 'time', 'highlight'];
+const FIELDS = ['id', 'calendarId', 'text', 'done', 'date', 'repeats', 'time', 'highlight', 'note'];
 
 /** Keep only the fields the views use. */
 export function slim(task) {

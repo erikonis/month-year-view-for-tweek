@@ -158,23 +158,56 @@ export function createStore({ page, storage, onChange = () => {}, now = Date.now
     if (!canMove(task)) throw new Error('Repeating tasks cannot be moved to another day here. Use Week.');
   }
 
+  function checkSingle(task) {
+    if (!canMove(task)) throw new Error('This task repeats. Change it in Week.');
+  }
+
   function change(task, patch) {
     if (patch.date) checkMove(task);
-    return edit(task, { ...task, ...patch }, async () => {
-      const order = await page.update(task, patch);
-      if (Array.isArray(order)) await arrange(task.calendarId, task.date, order);
+    if (['highlight', 'time', 'note'].some((field) => field in patch)) checkSingle(task);
+    const after = { ...task, ...patch };
+    if (patch.note) after.note = patch.note.after.length > 0; // the cache only knows whether there is one
+    return edit(task, after, async () => {
+      const { saved, order } = await page.update(task, patch) ?? {};
+      if (order) await arrange(task.calendarId, task.date, order);
+      return saved && slim({ ...after, ...saved });
     });
   }
 
+  const pending = () => ({ id: `pending-${crypto.randomUUID()}`, pending: true });
+
   return {
     load,
+    details: page.details,
     sync,
     move,
     add(calendarId, date, text) {
       const task = { calendarId, date, text, done: false };
-      return edit(null, { ...task, id: `pending-${crypto.randomUUID()}`, pending: true },
+      return edit(null, { ...task, ...pending() },
         // Tweek's page may also change the text, for example to set a time.
         async () => ({ ...task, ...slim(await page.create(task)) }));
+    },
+    async addBelow(task, text) {
+      const { calendarId, date } = task;
+      const { tasks } = await load(calendarId, [monthOf(date)]);
+      const order = tasks.filter((t) => t.date === date).map((t) => t.id);
+      const added = { calendarId, date, text, done: false, ...pending() };
+      order.splice(order.indexOf(task.id) + 1, 0, added.id);
+      await arrange(calendarId, date, order);
+      return edit(null, added, async () => {
+        const saved = await page.below(task, text);
+        if (saved.order) await arrange(calendarId, date, saved.order);
+        return slim(saved.task);
+      });
+    },
+    async copy(task, date) {
+      checkSingle(task);
+      return edit(null, { ...task, ...pending(), date }, async () => slim(await page.copy(task, date)));
+    },
+    /** Move to the list without dates, which the views do not show. */
+    async someday(task) {
+      checkSingle(task);
+      return edit(task, null, async () => { await page.someday(task); });
     },
     update: async (task, patch) => change(task, patch),
     remove: (task) =>

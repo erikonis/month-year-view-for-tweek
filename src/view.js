@@ -30,7 +30,7 @@ const state = {
   loading: false,
   problem: '',
   live: new Map(), // date -> tasks, as they are read from the page
-  adding: null, // { date, text }
+  adding: null, // { date, text, after: task or undefined }
   open: null, // date showing all its tasks
   dragging: null, // task
 };
@@ -38,6 +38,8 @@ let store;
 let loadId = 0;
 let rendering = false;
 const show = createMotion($('view'));
+
+/* global clock, noteOf, noteNodes, noteText, unnest -- from shared.js, a classic script */
 
 // ---------- helpers
 
@@ -158,7 +160,7 @@ function waitForPage() {
 
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== TWEEK) return;
-  const { type, by, box, look, id, week, result, error } = event.data ?? {};
+  const { type, by, box, look, text, id, week, result, error } = event.data ?? {};
   if (type === 'look') {
     applyLook(look);
     storage.set({ look: state.look });
@@ -169,6 +171,7 @@ window.addEventListener('message', (event) => {
   }
   if (type === 'step' && !$('app').hidden) step(by < 0 ? -1 : 1);
   if (type === 'toolbar') setHole(box);
+  if (type === 'typed') typed(String(text));
   const request = requests.get(id);
   if (!request) return;
   if (week) request.onWeek(week);
@@ -179,6 +182,25 @@ window.addEventListener('message', (event) => {
   }
   waitForPage();
 });
+
+// The browser forgets our focused field when Tweek takes the focus.
+let lastField = null;
+document.addEventListener('focusin', (e) => { lastField = e.target; });
+const lostField = () => (document.activeElement === document.body && lastField?.checkVisibility() ? lastField : null);
+window.addEventListener('focus', () => lostField()?.focus({ preventScroll: true }));
+
+/** Add what was typed while Tweek had the focus for a moment. Without it, execCommand does nothing. */
+function typed(text) {
+  const field = lostField() ?? document.activeElement;
+  if (field?.matches('textarea, .new')) field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+  else if (field === note && note.isContentEditable && getSelection().rangeCount) {
+    const range = getSelection().getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(text));
+    getSelection().collapse(range.endContainer, range.endOffset);
+  } else return;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
 
 let liveTimer = null;
 /** Show each week as soon as it is read. */
@@ -279,25 +301,137 @@ async function attempt(action) {
   }
 }
 
-async function addTask(date, text) {
-  if (!await attempt(store.add(state.calendarId, date, text)) && !state.adding) {
-    state.adding = { date, text }; // hand the text back
+async function addTask(date, text, after) {
+  if (!await attempt(after ? store.addBelow(after, text) : store.add(state.calendarId, date, text)) && !state.adding) {
+    state.adding = { date, text, after }; // hand the text back
     render();
   }
 }
 
-function openEditor(task) {
+let palette = []; // the colours Tweek offered last
+storage.get('palette').then((saved) => { palette = saved.palette ?? []; });
+
+/** The note and colours of a task, from its window in Tweek. */
+async function details(task) {
+  const found = await store.details(task);
+  if (JSON.stringify(found.colors) !== JSON.stringify(palette)) {
+    palette = found.colors;
+    storage.set({ palette });
+  }
+  return found;
+}
+
+/** Colour buttons, with the current colour among them even if Tweek no longer offers it. */
+function swatches(current, pick) {
+  const now = current?.toUpperCase() ?? '';
+  const colors = ['', ...palette, ...(now && !palette.includes(now) ? [now] : [])];
+  return colors.map((color) => {
+    const button = el('button', {
+      type: 'button', ariaLabel: color || 'No colour', title: color || 'No colour', ariaPressed: String(color === now),
+      dataset: { color }, onclick: () => pick(color || null),
+    });
+    button.style.setProperty('--color', color);
+    return button;
+  });
+}
+
+const note = $('note');
+const noteNow = () => {
+  const { tree } = noteOf(note);
+  return noteText(tree).trim() ? unnest(tree) : [];
+};
+function hintNote(text = 'Add some extra notes here…') {
+  if (note.textContent || note.querySelector('li')) delete note.dataset.hint;
+  else note.dataset.hint = text;
+}
+note.oninput = () => {
+  // Emptied, it must still have a line to write on.
+  if (!note.firstElementChild && !note.textContent) note.replaceChildren(...noteNodes([['p', [['br', []]]]]));
+  hintNote();
+};
+note.onpaste = (e) => {
+  e.preventDefault();
+  document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+};
+note.onclick = (e) => {
+  const link = e.target.closest('a[href]');
+  if (link) window.open(link.href, '_blank', 'noopener');
+};
+document.execCommand('defaultParagraphSeparator', false, 'p');
+// On mousedown, so that the note keeps the selection.
+$('format').onmousedown = (e) => e.preventDefault();
+$('format').onclick = (e) => {
+  const command = e.target.closest('[data-command]')?.dataset.command;
+  if (!command) return;
+  note.focus();
+  document.execCommand(command);
+  hintNote();
+};
+
+/** draft: a note that could not be saved, to try again. */
+function openEditor(task, draft) {
   const form = $('editor').querySelector('form');
-  const { text, date, done } = form.elements;
+  const { text, date, time, done } = form.elements;
   const allowed = canMove(task);
   text.value = task.text;
   date.value = task.date;
   done.checked = Boolean(task.done);
-  text.disabled = done.disabled = date.disabled = !allowed;
+  time.value = clock(task.time);
+  text.disabled = done.disabled = date.disabled = time.disabled = !allowed;
   form.querySelector('[value=save]').hidden = !allowed;
   $('delete').hidden = !allowed;
   $('delete').textContent = 'Delete';
   $('editor-hint').textContent = task.repeats ? 'This task repeats. You can complete it here; change it in Week.' : '';
+
+  const timed = () => { $('no-time').hidden = !allowed || !time.value; time.classList.toggle('empty', !time.value); };
+  time.oninput = timed;
+  $('no-time').onclick = () => { time.value = ''; timed(); };
+  timed();
+
+  let color = task.highlight?.toUpperCase() ?? null;
+  const showColors = () => {
+    $('colors').hidden = !allowed || !palette.length;
+    $('colors').replaceChildren(...swatches(color, (picked) => { color = picked; showColors(); }));
+  };
+  showColors();
+
+  // The week shows only that there is a note, so Tweek's task window has to be opened
+  // for its text. Without one, writing can start at once.
+  const view = editing = {}; // this opening of the window
+  let before = []; // the note in Tweek
+  let start = [];
+  const fill = (tree, editable, hint) => {
+    note.replaceChildren(...noteNodes(tree.length ? tree : [['p', []]]));
+    for (const line of note.querySelectorAll(':is(p, h1, h2, h3, li):empty')) line.append(el('br'));
+    note.contentEditable = editable;
+    note.ariaBusy = null;
+    hintNote(hint);
+  };
+  fill(draft ?? [], allowed && !task.note, task.note ? 'Loading the note…' : allowed ? undefined : 'No note');
+  if (task.note) note.ariaBusy = 'true';
+  details(task).then((found) => {
+    if (editing !== view) return;
+    showColors();
+    const touched = noteNow().length > 0;
+    before = found.note.tree;
+    if (draft || (touched && !task.note)) {
+      if (noteText(before).trim()) $('editor-hint').textContent = 'Tweek already has a note for this task. Saving yours replaces it.';
+      if (draft) note.contentEditable = true;
+      note.ariaBusy = null;
+      return;
+    }
+    const editable = allowed && found.note.exact;
+    if (note.ariaBusy || noteText(before).trim() || !editable) {
+      fill(noteText(before).trim() ? before : [], editable, editable ? undefined : 'No note');
+      start = noteNow();
+    }
+    if (allowed && !found.note.exact) $('editor-hint').textContent = 'This note has something that can only be changed in Week.';
+  }).catch((error) => {
+    if (editing !== view) return;
+    note.ariaBusy = null;
+    if (task.note) hintNote('The note could not be read. Open it in Week.');
+    $('editor-hint').textContent ||= error.message;
+  });
 
   $('delete').onclick = () => {
     if ($('delete').textContent === 'Delete') {
@@ -318,10 +452,120 @@ function openEditor(task) {
     if (title && title !== task.text) patch.text = title;
     if (done.checked !== Boolean(task.done)) patch.done = done.checked;
     if (date.value && date.value !== task.date) patch.date = date.value;
-    if (Object.keys(patch).length) attempt(store.update(task, patch));
+    if (time.value !== clock(task.time)) patch.time = time.value || null;
+    if (color !== (task.highlight?.toUpperCase() ?? null)) patch.highlight = color;
+    const written = noteNow();
+    if (note.isContentEditable && JSON.stringify(written) !== JSON.stringify(start)) patch.note = { before, after: written };
+    if (Object.keys(patch).length) save(task, patch);
   };
   showDialog($('editor'));
+  $('editor').addEventListener('close', () => { if (editing === view) editing = null; }, { once: true });
 }
+
+let editing = null; // the current opening of the task window
+
+async function save(task, patch) {
+  if (await attempt(store.update(task, patch))) return;
+  if (patch.note && !document.querySelector('dialog[open]')) openEditor(task, patch.note.after); // hand the text back
+  // Part of the change may have been made.
+  if (Object.keys(patch).length > 1) reload({ force: true });
+}
+
+// ---------- right-click menu
+
+const menu = $('menu');
+const menuOpen = () => menu.matches(':popover-open');
+
+/** Show a page of the menu. entries: [name, action, how], or an element. how: 'leads' to another page, or 'stays' open. */
+function fillMenu(entries) {
+  menu.replaceChildren(...entries.map((entry) => {
+    if (!Array.isArray(entry)) return entry;
+    const [name, action, how] = entry;
+    return el('button', {
+      type: 'button', role: 'menuitem', className: `${how === 'leads' ? 'leads' : ''}${name === 'Delete' ? ' danger' : ''}`,
+      onclick: (e) => {
+        if (!how) menu.hidePopover();
+        action(e.currentTarget);
+      },
+    }, name);
+  }));
+  menu.querySelector('button, input')?.focus();
+}
+
+function openMenu(task, anchor, x, y) {
+  const { date } = task;
+  const today = dates.todayISO();
+  const change = (patch) => attempt(store.update(task, patch));
+  const add = ['Add below', () => {
+    state.adding = { date, text: '', after: task };
+    render();
+  }];
+  const choose = (name, action) => () => {
+    const input = el('input', { type: 'date', value: date, ariaLabel: 'Date' });
+    const go = () => {
+      if (!input.value) return;
+      menu.hidePopover();
+      action(input.value);
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    fillMenu([input, el('button', { type: 'button', role: 'menuitem', onclick: go }, name)]);
+    input.focus();
+  };
+  const days = (action, name) => [
+    date !== today && ['To today', () => action(today)],
+    ['Next day', () => action(dates.addDays(date, 1))],
+  ].filter(Boolean).concat(name === 'Move' ? [['Next week', () => action(dates.addDays(date, 7))]] : [],
+    [['Choose date', choose(name, action), 'leads']]);
+  const move = (to) => to !== date && change({ date: to });
+  const copy = (to) => attempt(store.copy(task, to));
+  const colors = () => {
+    const page = () => fillMenu([el('div', { className: 'colors' }, ...swatches(task.highlight, (highlight) => {
+      menu.hidePopover();
+      if (highlight !== (task.highlight?.toUpperCase() ?? null)) change({ highlight });
+    }))]);
+    if (palette.length) return page();
+    const loading = el('p', { className: 'fine' }, 'Loading…');
+    fillMenu([loading]);
+    details(task).then(() => { if (loading.isConnected) page(); }, (error) => { loading.textContent = error.message; });
+  };
+  const main = canMove(task) ? [
+    add,
+    ['Colour', colors, 'leads'],
+    el('hr'),
+    ['Move', () => fillMenu([...days(move, 'Move'), el('hr'), ['To Someday', () => attempt(store.someday(task))]]), 'leads'],
+    ['Copy', () => fillMenu(days(copy, 'Copy')), 'leads'],
+    ['Delete', (button) => {
+      button.textContent = 'Delete for good?';
+      button.onclick = () => {
+        menu.hidePopover();
+        attempt(store.remove(task));
+      };
+    }, 'stays'],
+  ] : [add, el('p', { className: 'fine' }, 'This task repeats. Change it in Week.')];
+  menu.showPopover();
+  fillMenu(main);
+  const box = anchor.getBoundingClientRect();
+  // From the keyboard there is no useful pointer position.
+  const [left, top] = x || y ? [x, y] : [box.left + 8, box.bottom];
+  menu.style.left = `${Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(top, innerHeight - menu.offsetHeight - 8))}px`;
+  menu.ontoggle = (e) => {
+    if (e.newState === 'closed' && (document.activeElement === document.body || menu.contains(document.activeElement))) {
+      $('view').querySelector(`[data-id="${CSS.escape(task.id)}"] button`)?.focus({ preventScroll: true });
+    }
+  };
+}
+
+// An automatic popover would close when the right button is released next to it.
+document.addEventListener('pointerdown', (e) => { if (menuOpen() && !menu.contains(e.target)) menu.hidePopover(); }, true);
+
+menu.onkeydown = (e) => {
+  const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (!by || e.target.matches('input')) return;
+  e.preventDefault();
+  const buttons = [...menu.querySelectorAll('button')];
+  buttons.at((buttons.indexOf(document.activeElement) + by) % buttons.length).focus();
+};
 
 // ---------- month
 
@@ -339,7 +583,8 @@ function taskRow(task) {
     },
   }, el('span', { className: 'pill' },
     el('span', { className: 'label' }, time && el('span', { className: 'time' }, `${time} `), task.text),
-    task.repeats ? el('span', { className: 'icon repeat', role: 'img', ariaLabel: 'Repeats' }) : null));
+    task.repeats ? el('span', { className: 'icon repeat', role: 'img', ariaLabel: 'Repeats' }) : null,
+    task.note ? el('span', { className: 'icon note', role: 'img', ariaLabel: 'Has a note' }) : null));
   const row = el('div', { className: 'task', draggable: allowed, dataset: { id: task.id } },
     label,
     el('input', {
@@ -349,6 +594,11 @@ function taskRow(task) {
   row.classList.toggle('done', Boolean(task.done));
   row.classList.toggle('pending', Boolean(task.pending));
   if (color) Object.assign(label.firstElementChild.style, { background: color.background, color: color.text });
+  row.oncontextmenu = (e) => {
+    if (!allowed) return;
+    e.preventDefault();
+    openMenu(task, label, e.clientX, e.clientY);
+  };
   row.ondragstart = (e) => {
     state.dragging = task;
     e.dataTransfer.effectAllowed = 'move';
@@ -415,8 +665,9 @@ function addInput(date) {
     if (e.key === 'Enter' && input.value.trim()) {
       const text = input.value.trim();
       input.value = ''; // typing can continue before the page rebuilds
-      state.adding = { date, text: '' };
-      addTask(date, text);
+      const { after } = state.adding;
+      state.adding = after ? null : { date, text: '' };
+      addTask(date, text, after);
     } else if (e.key === 'Escape') {
       state.adding = null;
       render();
@@ -426,8 +677,9 @@ function addInput(date) {
     // Leaving the box saves what was typed. Rebuilding the page also blurs it; ignore that.
     if (rendering || !document.hasFocus()) return;
     const text = input.value.trim();
+    const { after } = state.adding;
     state.adding = null;
-    if (text) addTask(date, text);
+    if (text) addTask(date, text, after);
     else setTimeout(render); // let the click that caused the blur land first
   };
   return input;
@@ -448,15 +700,18 @@ function dayCell(date, tasks, capacity) {
     state.adding = { date, text: '' };
     render();
   };
+  const rows = shown.map(taskRow);
+  const at = adding && state.adding.after ? shown.findIndex((t) => t.id === state.adding.after.id) : -1;
+  if (at >= 0) rows.splice(at + 1, 0, addInput(date));
   const cell = el('section', { className: 'day', ariaLabel: dates.format(date, { weekday: 'long', day: 'numeric', month: 'long' }), dataset: { date } },
     el('div', { className: 'day-inner' },
       el('div', { className: 'day-head' },
         el('div', { className: 'num' }, String(Number(date.slice(8)))),
         el('div', { className: 'weekday' }, date === today ? 'Today' : dates.format(date, { weekday: 'short' }))),
-      ...shown.map(taskRow),
+      ...rows,
       hidden ? el('button', { type: 'button', className: 'more', onclick: () => { state.open = date; render(); } }, `+${hidden} more`) : null,
       open ? el('button', { type: 'button', className: 'more', onclick: () => { state.open = null; render(); } }, 'Show less') : null,
-      adding ? addInput(date) : null,
+      adding && at < 0 ? addInput(date) : null,
       adding ? null : el('button', { type: 'button', className: free ? 'add' : 'add full', ariaLabel: 'Add task', onclick: startAdding })));
   cell.classList.toggle('today', date === today);
   cell.classList.toggle('open', open);
@@ -650,6 +905,10 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (menuOpen()) {
+    if (e.key === 'Escape') menu.hidePopover();
+    return;
+  }
   if (e.key === 'Escape') {
     if (state.open) {
       state.open = null;

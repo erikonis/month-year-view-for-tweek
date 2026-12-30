@@ -335,7 +335,8 @@ await step('switching mid-read mixes nothing', async () => {
   await refresh();
   await page.waitForTimeout(250);
   await page.evaluate(() => switchTo('c2'));
-  await until2(async () => await frame.locator('#progress').isVisible());
+  // The old read stops first; the new one starts when the view notices the switch.
+  await until2(() => frame.evaluate(async (k) => Boolean((await chrome.storage.local.get(k))[k]), `tasks:c2:${M}`));
   await until2(async () => !await frame.locator('#progress').isVisible());
   await ready();
   const mixed = await frame.evaluate(async () => Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('tasks:c2:')).flatMap(([, v]) => v.tasks).map((t) => t.id));

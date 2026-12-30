@@ -7,7 +7,9 @@ affiliated with or endorsed by Tweek.
 ![Month view](docs/month.png)
 
 - **Week:** Tweek itself, unchanged.
-- **Month:** add, edit, complete, delete, reorder and drag tasks between days.
+- **Month:** add, edit, complete, delete, reorder and drag tasks between days. Set
+  their time, colour and note. Right-click a task to add one below it, or to move,
+  copy or delete it.
 - **Year:** twelve small months, darker on busier days. Hover to see a day's
   tasks, click to open its month.
 - No key, no extra account, no server and no tracking. See [PRIVACY.md](PRIVACY.md).
@@ -39,12 +41,14 @@ bottom of the page.
 
 `W` or `Esc` week, `M` month, `Y` year, `←` `→` previous and next, `T` today,
 `R` refresh. `Alt+↑` `Alt+↓` moves the focused task up or down. Click an empty line
-to add a task.
+to add a task. The menu key or `Shift+F10` opens the menu of the focused task.
 
 ## Limits
 
-- Repeating tasks can be completed and reordered, but not renamed, moved or
-  deleted. Notes, subtasks, reminders, colours and someday lists stay in Week.
+- Repeating tasks can be completed and reordered, but not changed otherwise.
+  Subtasks, repeats, reminders, attachments and someday lists stay in Week.
+- The colours are those Tweek offers you. The time field follows your browser's 12 or
+  24 hour style, the month follows Tweek's.
 - Tasks are saved in the browser, so an opened month appears at once. A month is
   read again after 30 minutes or after you use Tweek's own page, a year after 7
   days. In the first seconds after Tweek opens, tasks can be missing; use
@@ -58,7 +62,8 @@ describes how it works.
     npm test
     PLAYWRIGHT_CORE=/path/to/playwright-core CHROMIUM=/path/to/chrome npm run e2e
 
-The browser tests use a fake Tweek. `node tests/live.mjs`, with the same variables,
-tries every change on the demo tasks of the real, logged-out Tweek.
+The browser tests use a fake Tweek. `node tests/live.mjs` and
+`node tests/live-details.mjs`, with the same variables, try every change on the demo
+tasks of the real, logged-out Tweek.
 
 Font: Inter, SIL Open Font License (`src/fonts/OFL.txt`).

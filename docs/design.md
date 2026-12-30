@@ -4,6 +4,7 @@
 |---|---|
 | `src/content.js` | Tabs and settings icon on tweek.so; opens the view in an iframe; reads Tweek's appearance; notes when Tweek's page is used |
 | `src/tweek.js` | Tweek's button labels and which calendar is open |
+| `src/shared.js` | Times and notes, used on Tweek's page and in the view |
 | `src/reader.js` | Reads and changes tasks through Tweek's page |
 | `src/background.js` | Toolbar icon opens Tweek; locks storage to extension pages |
 | `src/view.html`, `view.css`, `view.js` | The interface |
@@ -36,8 +37,18 @@ Nothing on the page is touched before the person opens Month or Year.
   keep completed tasks last or timed tasks first, so the view takes over its order.
 - Reads and changes run one at a time. Tweek returns to the week it was on when the
   queue is empty, also when the view closes midway.
-- Repeating tasks are not renamed, moved or deleted: Tweek may apply that to the
-  whole series.
+- Repeating tasks are not renamed, moved, deleted or given a time, colour or note:
+  Tweek may apply that to the whole series.
+- The row menu's entries are found by their place, since names depend on the language.
+- The week shows only that a task has a note. Its text is read from Tweek's task window
+  when the task is opened here, and travels as a list of texts and tags, never as HTML.
+  A note with anything the view does not know is read-only. Saving stops if the note
+  changed in Tweek meanwhile; the typed text is handed back.
+- Tweek's note editor takes over changes made to its page, but can take one for a
+  Backspace or Enter. So each write is compared with the result and repeated, and the
+  old note is put back if it never fits.
+- Tweek's fields take the focus when they are used. `content.js` gives it back at once,
+  or, where Tweek needs it, passes on what is typed.
 - Anything unexpected stops with an error; saved tasks stay.
 - A week is read once the page has been still for 16 ms. In the first 10 seconds
   after Tweek opens, empty weeks get up to 600 ms, 1.2 s in total.

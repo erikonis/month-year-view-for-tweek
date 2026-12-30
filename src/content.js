@@ -152,6 +152,36 @@
     open(button.dataset.view);
   });
 
+  // Tweek takes focus when we use its controls. Give it back at once, or what the person
+  // types meanwhile would end up in Tweek's fields.
+  let keeping = 0;
+  let writing = 0;
+  document.addEventListener('focusin', ({ target }) => {
+    if (keeping && frame && target !== host) frame.focus();
+  }, true);
+  // Dragging, the time field and adding below need the focus. Then pass on
+  // what is typed; the changes themselves use untrusted events, which go through.
+  for (const type of ['keydown', 'keypress', 'keyup', 'beforeinput']) {
+    window.addEventListener(type, (event) => {
+      if (!writing || !frame || !event.isTrusted || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (type === 'keydown' && [...event.key].length === 1) send({ type: 'typed', text: event.key });
+    }, true);
+  }
+  async function keepFocus(action, work) {
+    const keep = ['place', 'time', 'below'].includes(action) ? 0 : 1;
+    writing++;
+    keeping += keep;
+    try {
+      return await work();
+    } finally {
+      writing--;
+      keeping -= keep;
+      frame?.focus();
+    }
+  }
+
   window.addEventListener('message', (event) => {
     if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
     const request = event.data ?? {};
@@ -163,8 +193,7 @@
     if (request.type === 'through') letThrough(Boolean(request.on));
     if (request.type === 'press') press(Number(request.x), Number(request.y));
     if (request.type === 'read') answer(reader.read(request.details, (week) => reply({ week })));
-    // Tweek takes focus when we use its controls; give it back.
-    if (request.type === 'write') answer(reader.write(request.details).finally(() => frame?.focus()));
+    if (request.type === 'write') answer(reader.write(request.details, keepFocus));
   });
 
   /** -1 or 1 for Tweek's Previous and Next buttons, else 0. */
