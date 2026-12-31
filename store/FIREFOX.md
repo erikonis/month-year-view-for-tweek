@@ -11,3 +11,13 @@ Public page: https://addons.mozilla.org/en-US/firefox/addon/month-year-view-for-
 3. Source code: **No**. The package holds the plain source, nothing is minified or generated.
 4. Paste the note for the reviewer from [LISTING.md](LISTING.md).
 5. **Edit Product Page:** update the description and pictures if they changed.
+
+## Product page
+
+Mozilla does not take these from the package:
+
+- **Icon:** `icon-firefox.png`.
+- **Pictures:** listed in [LISTING.md](LISTING.md).
+- **Experimental:** off. It makes the add-on harder to find.
+- **Category:** the closest to planning or productivity, not "Other".
+- **Tags:** the closest ones offered.

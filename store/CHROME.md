@@ -11,6 +11,7 @@ Dashboard: https://chrome.google.com/webstore/devconsole
 
 ## Store listing
 
+The icon comes from the package (`icons/128.png`, 96 px artwork with a clear border).
 Description, pictures and note for the reviewer: [LISTING.md](LISTING.md).
 **Category:** Workflow & Planning. **Language:** English.
 

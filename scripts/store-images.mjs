@@ -94,7 +94,7 @@ await page.waitForTimeout(300);
 await shot('5-dark');
 
 const tile = await context.newPage();
-const icon = (await readFile(path.join(root, 'icons/128.png'))).toString('base64');
+const icon = (await readFile(path.join(root, 'store/icon-firefox.png'))).toString('base64');
 const font = (await readFile(path.join(root, 'src/fonts/Inter-latin.woff2'))).toString('base64');
 await tile.setViewportSize({ width: 440, height: 280 });
 await tile.setContent(`<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font});font-weight:100 900}
