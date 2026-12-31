@@ -63,4 +63,6 @@ to add a task. The menu key or `Shift+F10` opens the menu of the focused task.
 Plain JavaScript, no libraries and no build step. [CONTRIBUTING.md](CONTRIBUTING.md)
 says how to set up, test and send a change, [docs/design.md](docs/design.md) how it works.
 
-Font: Inter, SIL Open Font License (`src/fonts/OFL.txt`).
+## License
+
+[MIT](LICENSE). The Inter font has its own, the SIL Open Font License (`src/fonts/OFL.txt`).
