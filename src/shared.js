@@ -2,11 +2,21 @@
 // scripts cannot be modules.
 /* eslint-disable no-unused-vars */
 
-/** '9:05 PM' or '21:05' as '21:05'; empty if it is neither. */
+// How the languages of Tweek and its users write AM and PM, without dots and spaces.
+const HALF_LANGUAGES = ['en', 'en-CA', 'cs', 'da', 'de', 'es', 'fi', 'fr', 'hi', 'it', 'ja', 'ko', 'lt', 'nl', 'pl', 'pt', 'ru', 'sv', 'tr', 'uk', 'zh'];
+const letters = (text) => text.toLowerCase().replace(/[^\p{L}\p{M}]/gu, '');
+const [MORNING, EVENING] = [9, 21].map((hour) => new Set([hour < 12 ? 'a' : 'p', ...HALF_LANGUAGES.map((language) => letters(
+  new Intl.DateTimeFormat(language, { hour: 'numeric', hourCycle: 'h12' }).formatToParts(new Date(2026, 0, 1, hour))
+    .find((part) => part.type === 'dayPeriod')?.value ?? ''))]));
+
+/** A time as Tweek shows it or a person types it ('9:05 PM', '21:05', '9 p.m.') as '21:05'; empty if it is none. */
 function clock(time) {
-  const [, hours, minutes, half] = /^(\d{1,2}):(\d{2})(?:\s*([AP])M)?$/i.exec(time?.trim() ?? '') ?? [];
+  const [, before, hours, minutes = '00', after] = /^(\D*)(\d{1,2})(?:[:.](\d{2}))?(\D*)$/.exec(time?.trim() ?? '') ?? [];
   if (!hours) return '';
-  const hour = half ? (hours % 12) + (half.toUpperCase() === 'P' ? 12 : 0) : Number(hours);
+  const half = letters(before + after);
+  const evening = EVENING.has(half);
+  if (half && ((!evening && !MORNING.has(half)) || hours > 12)) return '';
+  const hour = half ? (hours % 12) + (evening ? 12 : 0) : Number(hours);
   return hour < 24 && minutes < 60 ? `${String(hour).padStart(2, '0')}:${minutes}` : '';
 }
 

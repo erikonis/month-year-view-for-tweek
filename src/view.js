@@ -309,7 +309,19 @@ async function addTask(date, text, after) {
 }
 
 let palette = []; // the colours Tweek offered last
-storage.get('palette').then((saved) => { palette = saved.palette ?? []; });
+let times = []; // every half hour, written as Tweek writes it
+const offerTimes = () => $('times').replaceChildren(...times.map((value) => el('option', { value })));
+function onTimes(found) {
+  if (!found?.length || JSON.stringify(found) === JSON.stringify(times)) return;
+  times = found;
+  offerTimes();
+  storage.set({ times });
+}
+storage.get(['palette', 'times']).then((saved) => {
+  palette = saved.palette ?? [];
+  times = saved.times ?? [];
+  offerTimes();
+});
 
 /** The note and colours of a task, from its window in Tweek. */
 async function details(task) {
@@ -376,15 +388,20 @@ function openEditor(task, draft) {
   text.value = task.text;
   date.value = task.date;
   done.checked = Boolean(task.done);
-  time.value = clock(task.time);
+  time.value = task.time ?? ''; // as Tweek writes it
   text.disabled = done.disabled = date.disabled = time.disabled = !allowed;
   form.querySelector('[value=save]').hidden = !allowed;
   $('delete').hidden = !allowed;
   $('delete').textContent = 'Delete';
   $('editor-hint').textContent = task.repeats ? 'This task repeats. You can complete it here; change it in Week.' : '';
 
-  const timed = () => { $('no-time').hidden = !allowed || !time.value; time.classList.toggle('empty', !time.value); };
+  const timed = () => {
+    $('no-time').hidden = !allowed || !time.value;
+    const wrong = time.value.trim() && time.value !== task.time && !clock(time.value);
+    time.setCustomValidity(wrong ? `Write a time like ${times[19] ?? '9:30'} or ${times[43] ?? '21:30'}.` : '');
+  };
   time.oninput = timed;
+  time.onfocus = () => time.select();
   $('no-time').onclick = () => { time.value = ''; timed(); };
   timed();
 
@@ -452,7 +469,8 @@ function openEditor(task, draft) {
     if (title && title !== task.text) patch.text = title;
     if (done.checked !== Boolean(task.done)) patch.done = done.checked;
     if (date.value && date.value !== task.date) patch.date = date.value;
-    if (time.value !== clock(task.time)) patch.time = time.value || null;
+    const at = time.value.trim();
+    if (at !== (task.time ?? '') && (!at || clock(at) !== clock(task.time))) patch.time = clock(at) || null;
     if (color !== (task.highlight?.toUpperCase() ?? null)) patch.highlight = color;
     const written = noteNow();
     if (note.isContentEditable && JSON.stringify(written) !== JSON.stringify(start)) patch.note = { before, after: written };
@@ -952,6 +970,7 @@ async function start() {
   const page = createPage({
     ask,
     calendar: calendarId,
+    onTimes,
     onWeek: (tasks, days) => { if (calendarId === state.calendarId) showWeek(tasks, days); },
   });
   store = createStore({

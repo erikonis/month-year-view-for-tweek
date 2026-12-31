@@ -32,4 +32,4 @@ to **Public**.
 ## New version
 
 **Package** → **Upload new package**, update the description and pictures if they
-changed, then **Submit for review**.
+changed, then **Submit for review**. Chrome has no field for release notes.

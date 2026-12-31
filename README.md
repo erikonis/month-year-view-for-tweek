@@ -52,8 +52,7 @@ to add a task. The menu key or `Shift+F10` opens the menu of the focused task.
 
 - Repeating tasks can be completed and reordered, but not changed otherwise.
   Subtasks, repeats, reminders, attachments and someday lists stay in Week.
-- The colours are those Tweek offers you. The time field follows your browser's 12 or
-  24 hour style, the month follows Tweek's.
+- The colours are those Tweek offers you.
 - Tasks are saved in the browser, so an opened month appears at once. A month is
   read again after 30 minutes or after you use Tweek's own page, a year after 7
   days. In the first seconds after Tweek opens, tasks can be missing; use

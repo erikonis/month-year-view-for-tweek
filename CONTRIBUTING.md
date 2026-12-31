@@ -45,11 +45,13 @@ Firefox, so try your change there by hand.
 - Find Tweek's controls without depending on the language. Where a label is needed,
   add it for all languages in `src/tweek.js`.
 - Add a test that fails without your change.
+- If people will notice the change, add a line to `CHANGELOG.md`, under the next version.
 - Use invented tasks in tests and screenshots, never your own.
 
 ## Release (maintainer)
 
-1. Raise `version` in `manifest.json` and `package.json`, and merge into `main`.
+1. Raise `version` in `manifest.json` and `package.json`, check its part of
+   `CHANGELOG.md`, and merge into `main`.
 2. `npm run pack && npm run live`
 3. If the look changed: `npm run pictures`, then check the files in `store/`.
 4. Upload the zips from `dist/` as described in [store/FIREFOX.md](store/FIREFOX.md)

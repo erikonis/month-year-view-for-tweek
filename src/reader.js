@@ -242,11 +242,20 @@ function createReader(tracker) {
     return until(timeList, CHANGED, 500);
   }
 
+  /** Tweek's half hours, written as Tweek writes them. */
+  const timesIn = (list) => [...list.querySelectorAll('[data-minutes]')].map((button) => {
+    const label = button.cloneNode(true);
+    for (const hidden of label.querySelectorAll('[aria-hidden=true]')) hidden.remove(); // only there for the width
+    return label.textContent.trim();
+  });
+
+  /** Returns the times on offer. Not read earlier: Tweek's list needs the focus. */
   async function setTime(card, time) {
     const list = await openTimes(card);
+    const times = timesIn(list);
     if (!time) {
       [...list.querySelectorAll('button:not([data-minutes])')].at(-1).click(); // Remove
-      return sleep(30);
+      return times;
     }
     // The list has every half hour. Other minutes are typed afterwards.
     const [hours, minutes] = time.split(':').map(Number);
@@ -261,7 +270,7 @@ function createReader(tracker) {
       }
       press(field, 'Enter');
     }
-    return sleep(30);
+    return times;
   }
 
   const single = (row) => {
@@ -329,8 +338,7 @@ function createReader(tracker) {
       await enter((await openMenu(row)).color, () => swatches().length);
       const colors = swatches().map((button) => button.getAttribute('aria-label').toUpperCase());
       await closeMenu();
-      const editor = await noteEditor(cardOf(await openCard(row)));
-      const note = noteOf(editor);
+      const note = noteOf(await noteEditor(cardOf(await openCard(row))));
       await closeCard();
       return { colors, note };
     },
@@ -354,17 +362,30 @@ function createReader(tracker) {
     async time({ id, date, time }) {
       const row = await locate(id, date);
       single(row);
+      const old = copy(row, date).time;
       const card = cardOf(await openCard(row));
-      const isSet = () => clock(card.querySelector('[class*="_headerTimeButton_"]')?.textContent) === (time ?? '');
+      const button = () => card.querySelector('[class*="_headerTimeButton_"]')?.textContent ?? '';
+      // In a spelling we cannot read, a changed time has to do: the view shows it as it is.
+      const fits = (text, old) => {
+        if (!time) return !/\d/.test(text);
+        return clock(text) ? clock(text) === time : /\d/.test(text) && text !== old;
+      };
+      const before = button();
+      const isSet = () => fits(button(), before);
       // A click in our view closes Tweek's list of times, so it can take more than one try.
-      for (let i = 0; i < 4 && !isSet(); i++) await setTime(card, time).catch(() => {});
+      // Tweek can also be slow to show the new time.
+      let times = [];
+      for (let i = 0; i < 4 && !isSet(); i++) {
+        times = await setTime(card, time).catch(() => times);
+        await until(isSet, '', 1200).catch(() => {});
+      }
       if (!isSet()) throw new Error(FAILED);
       await sleep(30);
       await closeCard();
       const shown = () => copy(findRow(id, date), date).time;
-      await until(() => findRow(id, date) && clock(shown()) === (time ?? ''));
+      await until(() => findRow(id, date) && fits(shown(), old), FAILED, 5000);
       await settle();
-      return { time: shown() || null, order: rowsIn(dayNode(date)).map(idOf) };
+      return { time: shown() || null, order: rowsIn(dayNode(date)).map(idOf), times };
     },
     /** Returns whether the task has a note now. before: the note the person started from. */
     async note({ id, date, before, after }) {

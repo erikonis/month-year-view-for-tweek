@@ -9,8 +9,9 @@ Public page: https://addons.mozilla.org/en-US/firefox/addon/month-year-view-for-
    submit it as a new add-on: its id is taken.
 2. Compatible with Firefox on desktop only, not Android.
 3. Source code: **No**. The package holds the plain source, nothing is minified or generated.
-4. Paste the note for the reviewer from [LISTING.md](LISTING.md).
-5. **Edit Product Page:** update the description and pictures if they changed.
+4. **Release notes:** paste what `npm run pack` prints, from [CHANGELOG.md](../CHANGELOG.md).
+5. Paste the note for the reviewer from [LISTING.md](LISTING.md).
+6. **Edit Product Page:** update the description and pictures if they changed.
 
 ## Product page
 

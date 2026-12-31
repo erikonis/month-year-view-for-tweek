@@ -193,6 +193,18 @@ test('clock: Tweek times to 24 hours', () => {
     ['00:00', '12:30', '21:05', '09:05', '23:59', '', '', '', '']);
 });
 
+test('clock: the ways other languages write a time, and what people type', () => {
+  for (const language of ['en-US', 'en-CA', 'cs', 'de', 'es', 'fi', 'fr', 'hi', 'it', 'ja', 'ko', 'lt', 'nl', 'pl', 'pt', 'ru', 'sv', 'tr', 'uk', 'zh']) {
+    for (const hourCycle of ['h12', 'h23']) {
+      const format = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit', hourCycle });
+      const shown = [[0, 5], [9, 30], [12, 0], [21, 7]].map(([h, m]) => format.format(new Date(2026, 0, 1, h, m)));
+      assert.deepEqual(shown.map(shared.clock), ['00:05', '09:30', '12:00', '21:07'], `${language} ${shown}`);
+    }
+  }
+  assert.deepEqual(['9pm', '9 p', '9', '21.30', '9:5', '930', '9:30 x', '13:00 PM', '9:75'].map(shared.clock),
+    ['21:00', '21:00', '09:00', '21:30', '', '', '', '', '']);
+});
+
 test('note: keeps formatting, drops the rest, and says when something would be lost', () => {
   const text = (data) => ({ nodeType: 3, data });
   const node = (localName, attributes, ...childNodes) => ({

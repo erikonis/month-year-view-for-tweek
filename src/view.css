@@ -166,8 +166,8 @@ textarea { resize: vertical; }
 #editor textarea { outline: 0; }
 .when { display: flex; align-items: center; gap: 4px; margin: 8px 12px; }
 #editor :is([name=date], [name=time]) { width: auto; font-size: 15px; }
-#editor [name=time] { margin-left: 12px; }
-#editor .empty { color: var(--muted); }
+#editor [name=time] { width: 96px; margin-left: 12px; }
+#editor [name=time]::placeholder { color: var(--muted); }
 #no-time { height: 28px; padding: 0 8px; background: none; color: var(--muted); font-size: 13px; }
 #no-time:hover { color: var(--text); }
 .rich { min-height: 72px; max-height: 34vh; margin: 12px 12px 0; overflow: auto; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 22px; }

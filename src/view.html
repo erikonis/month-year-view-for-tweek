@@ -38,7 +38,8 @@
     <form method="dialog">
       <div class="when">
         <input name="date" type="date" required aria-label="Date">
-        <input name="time" type="time" aria-label="Time">
+        <input name="time" type="text" list="times" placeholder="Time" autocomplete="off" maxlength="20" aria-label="Time">
+        <datalist id="times"></datalist>
         <button type="button" id="no-time" class="quiet">Remove time</button>
       </div>
       <div class="title-line">

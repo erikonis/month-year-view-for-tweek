@@ -7,6 +7,10 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
 
+const notes = (await readFile(path.join(root, 'CHANGELOG.md'), 'utf8')).split(/^## /m)
+  .find((part) => part.startsWith(`${manifest.version}\n`))?.slice(manifest.version.length).trim();
+if (!notes) throw new Error(`CHANGELOG.md has no part for ${manifest.version}`);
+
 for (const browser of ['chrome', 'firefox']) {
   const out = path.join(root, 'dist', browser);
   const zip = path.join(root, 'dist', `${browser}-${manifest.version}.zip`);
@@ -32,3 +36,4 @@ for (const browser of ['chrome', 'firefox']) {
   execFileSync('zip', ['-qrX', zip, '.'], { cwd: out });
   console.log(path.relative(root, zip));
 }
+console.log(`\nRelease notes for ${manifest.version}:\n\n${notes}`);

@@ -5,8 +5,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * calendar: id of the calendar open in Tweek; requests fail once another one is open.
  * ask(type, details, onWeek): sends a request to content.js.
  * onWeek(tasks, dates): called for each week as it is read.
+ * onTimes(times): the times Tweek offers, as it writes them; called when a time is set.
  */
-export function createPage({ ask, calendar, onWeek = () => {} }) {
+export function createPage({ ask, calendar, onWeek = () => {}, onTimes = () => {} }) {
   const usable = (r) => typeof r?.id === 'string' && typeof r.text === 'string' && DATE.test(r.date);
   const toTask = (calendarId) => (r) => ({
     id: r.id,
@@ -52,7 +53,12 @@ export function createPage({ ask, calendar, onWeek = () => {} }) {
       if ('done' in patch) order = await write('done', { id, date, done: patch.done });
       if ('text' in patch) await write('rename', { id, date, text: patch.text });
       if ('highlight' in patch) saved.highlight = await write('color', { id, date, color: patch.highlight });
-      if ('time' in patch) ({ time: saved.time, order } = await write('time', { id, date, time: patch.time }));
+      if ('time' in patch) {
+        const set = await write('time', { id, date, time: patch.time });
+        saved.time = set.time;
+        order = set.order;
+        onTimes(set.times);
+      }
       if ('note' in patch) saved.note = await write('note', { id, date, ...patch.note });
       if ('date' in patch) await write('move', { id, date, to: patch.date });
       return { saved, order: 'date' in patch ? null : ids(order) };

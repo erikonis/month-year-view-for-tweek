@@ -66,8 +66,12 @@ await step('time: set, change to an odd minute, remove', async () => {
   await until(() => row(TEXT), (r) => r.title === `9:30 AM ${TEXT}`);
   await until(shown, (t) => t === `9:30 AM ${TEXT}`);
   await open();
-  assert.equal(await time.inputValue(), '09:30');
-  await time.fill('21:07');
+  assert.equal(await time.inputValue(), '9:30 AM');
+  assert.equal(await frame.locator('#times option').nth(43).getAttribute('value'), '9:30 PM');
+  await time.fill('25:00');
+  await save();
+  assert.equal(await time.evaluate((e) => e.validity.customError), true); // still open
+  await time.fill('9:07 pm');
   await save();
   // Typed while the time is being set: it must reach the view, not Tweek.
   await task(from, 'Mark me').locator('button').click();
@@ -82,6 +86,43 @@ await step('time: set, change to an odd minute, remove', async () => {
   await save();
   await until(() => row(TEXT), (r) => r.title === TEXT);
   await until(shown, (t) => t === TEXT);
+});
+await step('time: Tweek may show it late, or write PM in another way', async () => {
+  const time = frame.locator('#editor [name=time]');
+  const set = async (text, shown) => {
+    await open();
+    await time.fill(text);
+    await save();
+    await until(() => all().first().locator('.label').textContent(), (t) => t === `${shown} ${TEXT}`.trim());
+    await page.waitForTimeout(300);
+    assert.equal(await frame.locator('#toast').isVisible(), false);
+  };
+  // Hold back what the time button shows.
+  await page.evaluate(() => {
+    const late = new WeakSet();
+    window.holding = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const button = (target.nodeType === 1 ? target : target.parentElement)?.closest('[class*="_headerTimeButton_"]');
+        if (!button || late.has(button)) continue;
+        late.add(button);
+        const cover = document.createElement('span');
+        cover.textContent = '…';
+        button.append(cover);
+        setTimeout(() => { cover.remove(); setTimeout(() => late.delete(button), 50); }, 600);
+      }
+    });
+    window.holding.observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await set('21:07', '9:07 PM');
+  await page.evaluate(() => {
+    window.holding.disconnect();
+    const { get } = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format');
+    window.format = get;
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { configurable: true, get() { const f = get.call(this); return (date) => f(date).replace(/\s?PM/, ' in the evening'); } });
+  });
+  await set('20:00', '8:00 in the evening');
+  await page.evaluate(() => Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { configurable: true, get: window.format }));
+  await set('', '');
 });
 await step('note: write, see the icon, read again', async () => {
   await open();
