@@ -14,4 +14,9 @@ there). Of a note, only whether there is one is stored, not its text.
 **Sent:** nothing by the extension itself. When you change a task, it uses Tweek's
 own controls, and Tweek then saves the change as usual.
 
+**Used for:** showing and changing your tasks by month and by year, nothing else. The
+use of this data complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+including the Limited Use requirements.
+
 **To remove it:** choose Settings → Delete saved data, or uninstall the extension.

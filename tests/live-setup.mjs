@@ -5,15 +5,18 @@ import { createRequire } from 'node:module';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { midMonth } from './mid-month.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const root = path.resolve(import.meta.dirname, '..', process.env.DIST ?? ''); // DIST=dist/chrome tests the package
 export const context = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdir(), 'myv-')), {
-  executablePath: process.env.CHROMIUM, headless: true, viewport: null,
+  executablePath: process.env.CHROMIUM, headless: true, channel: process.env.CHROMIUM ? undefined : 'chromium',
+  viewport: null,
   // A real 1440x900 window: in an emulated one, Chrome misses clicks on frames near the bottom.
   args: ['--window-size=1440,987', `--disable-extensions-except=${root}`, `--load-extension=${root}`],
 });
 context.setDefaultTimeout(6000);
+await midMonth(context);
 export const page = await context.newPage();
 page.on('pageerror', (e) => { console.log(`script error: ${e.stack}`); process.exitCode = 1; });
 export const shot = (name) => process.env.SHOTS && page.screenshot({ path: path.join(process.env.SHOTS, `live-${name}.png`) });

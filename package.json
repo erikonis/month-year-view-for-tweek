@@ -6,6 +6,11 @@
   "scripts": {
     "pack": "node scripts/pack.mjs",
     "test": "node --test tests/*.test.js",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "live": "node tests/live.mjs && node tests/live-details.mjs",
+    "pictures": "npm run pack && node scripts/store-images.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }

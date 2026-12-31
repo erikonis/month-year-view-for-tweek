@@ -1,0 +1,33 @@
+name: Something does not work
+description: Report a problem with the Month or Year view
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Cover private tasks in screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the steps and any message the extension showed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Browser and extension version
+      placeholder: Firefox 147, extension 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: tweek
+    attributes:
+      label: Tweek language, and free or paid plan
+      placeholder: English, free
+  - type: dropdown
+    id: week
+    attributes:
+      label: Does the same thing work in Tweek's own week view?
+      options: ["Yes", "No", "Not tried"]
+    validations:
+      required: true

@@ -4,7 +4,7 @@ A browser extension for Chrome and Firefox that shows your
 [Tweek](https://tweek.so) tasks by month and by year. Independent project, not
 affiliated with or endorsed by Tweek.
 
-![Month view](docs/month.png)
+![Month view](store/1-month.png)
 
 - **Week:** Tweek itself, unchanged.
 - **Month:** add, edit, complete, delete, reorder and drag tasks between days. Set
@@ -14,7 +14,7 @@ affiliated with or endorsed by Tweek.
   tasks, click to open its month.
 - No key, no extra account, no server and no tracking. See [PRIVACY.md](PRIVACY.md).
 
-![Year view](docs/year.png)
+![Year view](store/2-year.png)
 
 ## How it works
 
@@ -23,6 +23,11 @@ tasks it sees. When you change a task, it presses Tweek's own buttons for you.
 
 Tasks can be missing or out of date, a change can fail, and the extension can stop
 working when Tweek changes its page.
+
+## Install
+
+**Firefox:** [from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/month-year-view-for-tweek/).
+**Chrome:** not in the store yet, install it from source.
 
 ## Install from source
 
@@ -54,16 +59,9 @@ to add a task. The menu key or `Shift+F10` opens the menu of the focused task.
   days. In the first seconds after Tweek opens, tasks can be missing; use
   **Refresh** in the settings.
 
-## Develop
+## Contribute
 
-Plain JavaScript, no dependencies and no build step. [docs/design.md](docs/design.md)
-describes how it works.
-
-    npm test
-    PLAYWRIGHT_CORE=/path/to/playwright-core CHROMIUM=/path/to/chrome npm run e2e
-
-The browser tests use a fake Tweek. `node tests/live.mjs` and
-`node tests/live-details.mjs`, with the same variables, try every change on the demo
-tasks of the real, logged-out Tweek.
+Plain JavaScript, no libraries and no build step. [CONTRIBUTING.md](CONTRIBUTING.md)
+says how to set up, test and send a change, [docs/design.md](docs/design.md) how it works.
 
 Font: Inter, SIL Open Font License (`src/fonts/OFL.txt`).

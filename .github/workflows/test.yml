@@ -1,0 +1,33 @@
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
+      - name: Check the Firefox package
+        run: npx --yes addons-linter@10 dist/firefox
+      - run: npx playwright-core install --with-deps chromium
+      - name: Test the Chrome package in a browser
+        run: npm run e2e
+        env:
+          DIST: dist/chrome
+          SHOTS: shots
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore

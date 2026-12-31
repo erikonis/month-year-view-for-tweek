@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest something new or a change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do, and why?
+      description: If Tweek's week view already offers it, say where.
+    validations:
+      required: true
